@@ -18,6 +18,7 @@ import {
   verifyPayload,
 } from './cookies.js'
 import { OidcClient } from './oidc.js'
+import { loadSessionKey } from './session-key.js'
 
 const LOGIN_PATH = '/auth/login'
 const CALLBACK_PATH = '/auth/callback'
@@ -177,18 +178,21 @@ function roleAccess(claims, config) {
 
 /**
  * Register the OIDC provider and its request middleware.
- * @param ctx - plugin context with connection, authentication, webServer, webApp.
+ * @param ctx - plugin context with connection, authentication, credentials, webServer, webApp.
  * @param rawConfig - validated Config values.
  * @param env - environment source; tests inject a bare object.
+ * @throws when the persistent signing key cannot be loaded from DSH credentials.
  */
-export function apply(ctx, rawConfig, env = process.env) {
+export async function apply(ctx, rawConfig, env = process.env) {
   const config = resolveConfig(rawConfig, env)
   if (!config.active) {
     ctx.logger.info(`dsh-oidc: inactive (${config.reason})`)
     return
   }
 
-  const secret = randomToken(32)
+  // Load or atomically create the persistent key before publishing any
+  // provider or middleware: a failure must leave the plugin inactive.
+  const secret = await loadSessionKey(ctx.credentials)
   const peer = ctx.connection.createPeer({ principal: { kind: 'owner' } })
   const oidc = new OidcClient({
     issuer: config.issuer,

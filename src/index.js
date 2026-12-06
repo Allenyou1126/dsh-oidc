@@ -6,7 +6,7 @@ import { apply as applyPlugin } from './plugin.js'
 export const name = 'dsh-oidc'
 
 /** Services required before the OIDC middleware and provider can register. */
-export const inject = ['connection', 'connection.authentication', 'webServer', 'webApp']
+export const inject = ['connection', 'connection.authentication', 'credentials', 'webServer', 'webApp']
 
 /** Minimal configuration; empty values fall back to DSH_OIDC_* environment variables. */
 export const Config = z.object({
@@ -23,6 +23,6 @@ export const Config = z.object({
  * @param ctx - plugin context.
  * @param config - validated plugin Config.
  */
-export function apply(ctx, config) {
-  applyPlugin(ctx, config)
+export async function apply(ctx, config) {
+  await applyPlugin(ctx, config)
 }

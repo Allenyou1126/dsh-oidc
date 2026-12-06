@@ -59,7 +59,24 @@ function makeRequest({ method = 'GET', url = '/', headers = {} } = {}) {
   }
 }
 
-function createContext({ advertisedUrl = BASE } = {}) {
+function memoryCredentials(initialRecords = {}) {
+  const records = new Map(Object.entries(initialRecords))
+  const calls = []
+  return {
+    records,
+    calls,
+    async modifyRecord(key, mutate) {
+      calls.push(key)
+      const current = records.get(key)
+      const next = await mutate(current)
+      if (next === undefined) return current
+      records.set(key, next)
+      return next
+    },
+  }
+}
+
+function createContext({ advertisedUrl = BASE, credentials = memoryCredentials() } = {}) {
   const listeners = new Map()
   const logs = []
   const controller = new AbortController()
@@ -98,11 +115,13 @@ function createContext({ advertisedUrl = BASE } = {}) {
     },
     webApp: { getAdvertisedUrl: () => advertisedUrl },
     webServer: { protocol: advertisedUrl.startsWith('https:') ? 'https:' : 'http:' },
+    credentials,
   }
   return {
     ctx,
     logs,
     peer,
+    credentials,
     get provider() { return provider },
     get hasMiddleware() { return listeners.has('webserver/request') },
     async dispatch(request, response) {
@@ -189,24 +208,25 @@ async function finishLogin(app, mock, {
   return { started, code, response, dispatch }
 }
 
-async function activeApp(t, { config = {}, env = {} } = {}) {
+async function activeApp(t, { config = {}, env = {}, credentials = memoryCredentials() } = {}) {
   const mock = await createMockIdp({ clientId: CLIENT_ID })
   t.after(() => mock.close())
-  const app = createContext()
-  apply(app.ctx, {
+  const app = createContext({ credentials })
+  await apply(app.ctx, {
     issuer: mock.base,
     clientId: CLIENT_ID,
     scopes: ['openid'],
     ...config,
   }, env)
-  return { app, mock }
+  return { app, mock, credentials }
 }
 
 test('inactive configuration registers no middleware or provider', async () => {
   const app = createContext()
-  apply(app.ctx, {}, {})
+  await apply(app.ctx, {}, {})
   assert.equal(app.hasMiddleware, false)
   assert.equal(app.provider, undefined)
+  assert.equal(app.credentials.calls.length, 0)
   assert.match(app.logs[0][1], /inactive/u)
   const response = new FakeResponse()
   const result = await app.dispatch(makeRequest({ url: '/', headers: { accept: 'text/html' } }), response)
@@ -272,6 +292,41 @@ test('complete public-client login, provider authentication, index pass-through,
   assert.equal(logoutResponse.statusCode, 200)
   assert.equal(cookieValue(logoutResponse, 'dsh-oidc-session'), '')
   assert.equal(completionTarget(logoutResponse), `${BASE}`)
+})
+
+test('a session cookie survives a plugin restart that shares the same credentials store', async (t) => {
+  const credentials = memoryCredentials()
+  const first = await activeApp(t, { credentials })
+  const { response } = await finishLogin(first.app, first.mock, { claims: { sub: 'user-1' } })
+  const sessionCookie = cookieValue(response, 'dsh-oidc-session')
+  assert.ok(sessionCookie)
+
+  const record = credentials.records.get('dsh-oidc/browser-session')
+  assert.ok(record)
+  assert.equal(record.kind, 'grant')
+  assert.match(record.payload.secret, /^[A-Za-z0-9_-]{43}$/u)
+
+  const second = await activeApp(t, { credentials })
+  assert.equal(credentials.records.size, 1)
+  assert.deepEqual(credentials.records.get('dsh-oidc/browser-session'), record)
+  assert.equal(second.app.provider.authenticate({
+    headers: { host: HOST, cookie: `dsh-oidc-session=${sessionCookie}` },
+  }), second.app.peer)
+})
+
+test('a corrupt stored signing key fails activation instead of silently rotating it', async () => {
+  const credentials = memoryCredentials({
+    'dsh-oidc/browser-session': { kind: 'grant', payload: { version: 1, secret: 'too-short' } },
+  })
+  const app = createContext({ credentials })
+
+  await assert.rejects(
+    async () => apply(app.ctx, { issuer: 'https://auth.example.com', clientId: CLIENT_ID }, {}),
+    /credential record is corrupt or unsupported/u,
+  )
+  assert.equal(app.hasMiddleware, false)
+  assert.equal(app.provider, undefined)
+  assert.equal(credentials.records.get('dsh-oidc/browser-session').payload.secret, 'too-short')
 })
 
 test('access uses the configured role claim and rejects missing or unmatched roles', async (t) => {
