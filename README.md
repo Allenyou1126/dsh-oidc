@@ -113,7 +113,7 @@ roleClaim 有值：
 
 - 无 client secret：依赖 Zitadel Web+PKCE（Auth Method None）的 public client 配置；如果应用是 Code/Post/JWT，token 交换会失败。
 - 所有被允许用户都是 owner：可执行工具、读写工作区、安装插件；只适合单用户/可信部署。
-- 无服务端 session 吊销机制：登出只清浏览器 Cookie，已复制的 Cookie 在 12 小时内仍有效。要让所有已签发 session 失效，删除 DSH credentials 中的 `dsh-oidc/browser-session` 记录，然后重载插件或重启 DSH；这会轮换签名 key，浏览器需要重新走 IdP SSO。
+- 无服务端 session 吊销机制：登出只清浏览器 Cookie，已复制的 Cookie 在 12 小时内仍有效。要让所有已签发 session 失效，在 DSH credentials 文件（默认 `$DSH_HOME/.credentials.yaml`）的 `records:` 下删除整个 `dsh-oidc/browser-session` 条目，然后重载插件或重启 DSH；这会轮换签名 key，浏览器需要重新走 IdP SSO。只删条目内的值会留下 `null`，导致整个 credentials 文档解析失败。
 - 签名 key 持久化后，DSH 重启/插件重载不再使 session 失效。升级到 0.2.0 时，旧 Cookie 因签名 key 首次落盘而失效一次；之后 12 小时内的 session 可跨重启继续使用（前提是 Host 不变、`DSH_HOME` 中的 credentials 未被删除）。
 - 签名 key 保存在 credentials 存储（默认 `$DSH_HOME/.credentials.yaml`，仅当前 OS 用户可读）。能读取该文件的本机进程或同用户 agent 可以伪造 session；这是本机信任边界内的取舍。
 - 仅 RS256；仅 OIDC discovery；不支持 userinfo 补 claims、refresh token、IdP end_session、form_post、多用户权限、API Bearer Token。
@@ -133,7 +133,7 @@ roleClaim 有值：
 | 登录后回到 401/403 | Cookie `Secure` 与公开 HTTPS 是否一致；代理是否改写 Host；浏览器是否禁用了 Cookie |
 | 已安装的 PWA / WebView 打开显示 403 Forbidden | 升级到 0.1.1+：未登录的 `/`、`/index.html` 不再要求 HTML 头，会在围栏前 302 到登录页 |
 | 重启 DSH 后仍要求重新登录 | credentials 中是否仍有 `dsh-oidc/browser-session` 记录；`--public-url` 的 Host 是否变化；多个实例是否共用同一 `DSH_HOME` |
-| 日志提示 signing key 加载失败 | credentials provider 是否可写；确认 `dsh-oidc/browser-session` 记录格式未被手工改坏；删除该记录并重载可轮换 key（所有 session 失效） |
+| 日志提示 signing key 加载失败 | credentials provider 是否可写；记录损坏时，在 `$DSH_HOME/.credentials.yaml` 的 `records:` 下删除**整个** `dsh-oidc/browser-session` 条目（只删值会留下 `null`，让整个 credentials 文档解析失败），再重载插件轮换 key（所有 session 失效） |
 | 想完全退出 SSO | 在 IdP 侧登出；本插件不调用 end_session |
 
 ## 开发

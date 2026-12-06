@@ -7,7 +7,7 @@ export const SESSION_RECORD_KEY = 'dsh-oidc/browser-session'
 const RECORD_VERSION = 1
 const KEY_BYTES = 32
 const BASE64URL = /^[A-Za-z0-9_-]+$/u
-const CORRUPT_MESSAGE = 'dsh-oidc: the dsh-oidc/browser-session credential record is corrupt or unsupported; delete it from DSH credentials to rotate the signing key (all sessions will be signed out)'
+const CORRUPT_MESSAGE = 'dsh-oidc: the dsh-oidc/browser-session credential record is corrupt or unsupported; delete the whole dsh-oidc/browser-session entry under records: in the DSH credentials file (default $DSH_HOME/.credentials.yaml) to rotate the signing key (all sessions will be signed out)'
 
 function corruptError() {
   return new Error(CORRUPT_MESSAGE)

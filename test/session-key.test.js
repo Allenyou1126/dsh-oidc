@@ -78,10 +78,12 @@ for (const [name, record] of CORRUPT_RECORDS) {
   test(`rejects ${name} without overwriting it`, async () => {
     const credentials = memoryCredentials({ [SESSION_RECORD_KEY]: record })
 
-    await assert.rejects(
-      loadSessionKey(credentials),
-      /dsh-oidc: the dsh-oidc\/browser-session credential record is corrupt or unsupported/u,
-    )
+    await assert.rejects(loadSessionKey(credentials), (error) => {
+      assert.match(error.message, /dsh-oidc: the dsh-oidc\/browser-session credential record is corrupt or unsupported/u)
+      assert.match(error.message, /records:/u)
+      assert.match(error.message, /\$DSH_HOME\/\.credentials\.yaml/u)
+      return true
+    })
     assert.equal(credentials.writes.length, 0)
     assert.deepEqual(credentials.records.get(SESSION_RECORD_KEY), record)
   })
