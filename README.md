@@ -1,17 +1,17 @@
 # dsh-oidc
 
-DeepSeek Harness 0.2.3-alpha.2 的最小 OIDC SSO 插件：用 **Zitadel Web + PKCE（无 client secret）** 登录 Web GUI，替代 Remote Connection 的登录入口，不再需要 oauth2-proxy 等 OAuth 反向代理。
+DeepSeek Harness Web 的最小 OIDC SSO 插件：用 **Zitadel Web + PKCE（无 client secret）** 登录 Web GUI，替代 Remote Connection 的登录入口，不再需要 oauth2-proxy 等 OAuth 反向代理。
 
 - 自定义 `AuthenticationProvider`：校验签名 Cookie 后返回共享 owner Peer。
 - session 签名 key 持久化在 DSH credentials：插件重载或 DSH 重启后，12 小时内的 session 继续有效。
 - Authorization Code + PKCE(S256)，token 交换不发送 `Authorization` / `client_secret`。
 - RS256 ID Token 校验；角色兜底只依赖一个可配置 claim（如 `roles` 或 Zitadel 的 `urn:zitadel:iam:org:project:roles`）。
 - 不做邮箱/域名白名单、userinfo、refresh、end_session、二维码/配对、API Bearer Token。
-- 被允许的 SSO 用户拥有 **owner** 权限；DSH 0.2.3 只有 owner 这一种内置 Principal。
+- 被允许的 SSO 用户共享同一个 **owner** 身份，彼此没有权限隔离。
 
 ## 前提
 
-- DSH `0.2.3-alpha.2`，Web profile。
+- DSH Web profile，兼容范围：`^0.2.3-alpha.2 || ^0.3.0-rc.1`。升级到 DSH `0.3.0-rc.1` 时无需更改 OIDC 配置或轮换签名 key。
 - profile 的 composition 需要挂载 credentials provider（默认 Web/base composition 已包含 `dsh-credentials-local`）。签名 key 保存在其中；没有 credentials 时插件不会激活，也不会退回进程内随机 key。
 - Zitadel 中创建 **Web** 应用，Authentication method 选 **PKCE**；确认摘要为 `Authentication Method: None`，**没有 client secret**。
   - 不要选 `Code` / `POST` / `(Private Key) JWT`：这些需要 secret 或 key，本插件不发送。
