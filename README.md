@@ -11,7 +11,7 @@ DeepSeek Harness Web 的最小 OIDC SSO 插件：用 **Zitadel Web + PKCE（无 
 
 ## 前提
 
-- DSH Web profile，兼容范围：`^0.2.3-alpha.2 || ^0.3.0-rc.1`。升级到 DSH `0.3.0-rc.1` 时无需更改 OIDC 配置或轮换签名 key。
+- DSH Web profile，兼容范围：`^0.4.0-alpha.1`。本版本起不再支持 DSH `0.2.x` / `0.3.x`。升级到 DSH `0.4.0-alpha.1` 时无需更改 OIDC 配置或轮换签名 key。
 - profile 的 composition 需要挂载 credentials provider（默认 Web/base composition 已包含 `dsh-credentials-local`）。签名 key 保存在其中；没有 credentials 时插件不会激活，也不会退回进程内随机 key。
 - Zitadel 中创建 **Web** 应用，Authentication method 选 **PKCE**；确认摘要为 `Authentication Method: None`，**没有 client secret**。
   - 不要选 `Code` / `POST` / `(Private Key) JWT`：这些需要 secret 或 key，本插件不发送。
